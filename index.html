@@ -459,23 +459,35 @@ function renderLogin(){
   };
 }
 
+function renderNamePrompt(){
+  app.innerHTML='<h2>Identificazione Giuria</h2><p class="sub">Prima di votare, scrivi il tuo nome e cognome (partecipante o pubblico).</p><input id="nm" placeholder="Nome e cognome" autocomplete="name"><button class="btn" id="go">Accedi alla scheda voto</button>';
+  document.getElementById("go").onclick=function(){
+    var v=document.getElementById("nm").value.trim();
+    if(!v){setMsg("Scrivi il tuo nome e cognome per continuare.");return}
+    voterName=v;try{localStorage.setItem("vname",v)}catch(e){}
+    setMsg();renderVote();
+  };
+}
+
 function renderVote(){
-  if(!cfg.contestants.length){app.innerHTML='<p class="sub">Le votazioni non sono ancora iniziate.</p>';return}
   if(myDone){
     app.innerHTML='<div class="done-box"><h2>Voto Registrato</h2><p class="sub">Grazie per aver votato! Le tue preferenze sono state inviate e non sono più modificabili.</p></div>';
     return;
   }
-  if(!cfg.open){app.innerHTML='<p class="sub">Le votazioni sono chiuse. Grazie a tutti!</p>';return}
   if(!voterName){
-    app.innerHTML='<h2>Identificazione Giuria</h2><p class="sub">Prima di votare, scrivi il tuo nome e cognome.</p><input id="nm" placeholder="Nome e cognome" autocomplete="name"><button class="btn" id="go">Accedi alla scheda voto</button>';
-    document.getElementById("go").onclick=function(){
-      var v=document.getElementById("nm").value.trim();
-      if(!v){setMsg("Scrivi il tuo nome per continuare.");return}
-      voterName=v;try{localStorage.setItem("vname",v)}catch(e){}
-      setMsg();renderVote();
-    };return;
+    renderNamePrompt();
+    return;
   }
-  var me=norm(voterName);
+  if(!cfg.contestants.length){
+    app.innerHTML='<p class="sub">Giurato: <b>'+esc(voterName)+'</b> · <a href="#" id="chg" style="color:var(--xmas-red);font-weight:700">Cambia nome</a></p><p class="sub">Le votazioni non sono ancora iniziate.</p>';
+    document.getElementById("chg").onclick=function(e){e.preventDefault();voterName="";try{localStorage.removeItem("vname")}catch(x){}renderVote()};
+    return;
+  }
+  if(!cfg.open){
+    app.innerHTML='<p class="sub">Giurato: <b>'+esc(voterName)+'</b> · <a href="#" id="chg" style="color:var(--xmas-red);font-weight:700">Cambia nome</a></p><p class="sub">Le votazioni sono chiuse. Grazie a tutti!</p>';
+    document.getElementById("chg").onclick=function(e){e.preventDefault();voterName="";try{localStorage.removeItem("vname")}catch(x){}renderVote()};
+    return;
+  }
   var avail=sorted(cfg.contestants).filter(function(c){return !isMember(c,voterName)});
   var rated=avail.filter(function(c){return myRatings[c.id]>=1}).length;
   app.innerHTML='<p class="sub">Giurato: <b>'+esc(voterName)+'</b> · Dai da 1 a 5 stelle a ogni cantante. <a href="#" id="chg" style="color:var(--xmas-red);font-weight:700">Non sei tu?</a></p><div class="mono-bar"><span>Stato scheda</span><b id="prg"></b></div><div id="l"></div><div id="fin"></div>';
@@ -526,7 +538,7 @@ function finish(){
 
 function renderRank(){
   var r=cfg.contestants.map(function(c){
-    var sum=0,n=0,cn=norm(c.name);
+    var sum=0,n=0;
     votes.forEach(function(v){
       var x=v.ratings&&v.ratings[c.id];
       if(x>=1&&x<=5&&!isMember(c,v.voter)){sum+=x;n++}
